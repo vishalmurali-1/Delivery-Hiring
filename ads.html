@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Meta ads – Delivery Hiring</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;700;800&display=swap">
+<meta name="theme-color" content="#d4275a">
+<link rel="stylesheet" href="style.css">
+<style>
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 10px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:12px;color:var(--muted);margin:4px 0 0}
+.st.active{background:var(--ok);color:#fff}.st.failed{background:#b3261e;color:#fff}
+canvas#cv{width:100%;max-width:320px;height:auto;border:1px solid var(--line);border-radius:10px;display:block;margin-top:8px}
+.kv{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin-top:8px}.kv b{display:block;font-size:17px}
+.good{color:var(--ok);font-weight:700}.bad{color:var(--brand);font-weight:700}
+.radio{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin-top:8px}.radio input{width:18px;height:18px;margin:3px 0 0;flex:none}
+</style></head><body><div class="wrap">
+<header><div class="brand"><div class="dot">D</div><div>Delivery <small>Hiring · Meta ads</small></div></div>
+<div class="acts" style="margin:0"><a class="mini" href="admin.html">Applications</a><a class="mini" href="poster.html">Poster</a></div></header>
+
+<section id="gate" hidden><h1>Sign in first</h1><p class="lead">Sign in on the <a href="admin.html">recruiter page</a>, then open this page again.</p></section>
+
+<section id="app" hidden>
+<h1 style="font-size:30px">Facebook &amp; Instagram ads</h1>
+<div class="box" id="conn">Checking Meta connection…</div>
+
+<form id="f" novalidate style="margin-top:14px;grid-template-columns:1fr">
+<div><label>Where should riders see this?</label>
+<label class="chk"><input type="checkbox" id="all" checked><span>All Kerala (all 14 districts)</span></label>
+<div class="dgrid" id="dl"></div>
+<p class="hint">Picking districts shows the ad within about 30 km of each district centre.</p></div>
+
+<div class="row2">
+<div><label for="bud">Budget per day (₹)</label><input id="bud" type="number" inputmode="numeric" min="100" step="50" value="300"></div>
+<div><label for="days">Run for</label><select id="days"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></div>
+</div>
+<p class="hint" id="cost"></p>
+
+<div><label for="hl">Headline <span class="hint" id="hlc"></span></label><input id="hl" maxlength="40" placeholder="Bike riders wanted – All Kerala"></div>
+<div><label for="tx">Ad text <span class="hint" id="txc"></span></label><textarea id="tx" maxlength="300" style="min-height:90px" placeholder="Weekly pay. Full or part time. Own bike and licence needed. No fee to apply."></textarea></div>
+
+<div><label>Ad image (shown on Facebook and Instagram)</label>
+<div class="acts" style="margin:4px 0"><input id="file" type="file" accept="image/jpeg,image/png" style="max-width:260px"><button class="mini" id="design" type="button">Design an image from my text</button></div>
+<canvas id="cv" width="1080" height="1350" aria-label="Ad image preview"></canvas>
+<p class="hint">Photos are fitted into 4:5 (1080×1350), the best size for feed. Do not put your phone number or any fee in the image.</p></div>
+
+<div><label>When to start</label>
+<label class="radio"><input type="radio" name="mode" value="paused" checked><span><b>Save paused</b> (recommended first). It is created on Meta but spends nothing until you press Resume.</span></label>
+<label class="radio"><input type="radio" name="mode" value="live"><span><b>Start now.</b> Goes to Meta review, then starts spending.</span></label></div>
+
+<p class="err" id="err" role="alert"></p>
+<button class="btn" id="go" type="submit" disabled>Create ad</button>
+</form>
+
+<h2 style="margin-top:30px">Your ads</h2>
+<div class="bar"><button class="mini" id="rall" type="button">Refresh numbers from Meta</button><span class="hint" id="lm"></span></div>
+<div id="ads"><div class="empty">Loading…</div></div>
+</section></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+var $=function(i){return document.getElementById(i)};
+var DIST=["Thiruvananthapuram","Kollam","Pathanamthitta","Alappuzha","Kottayam","Idukki","Ernakulam","Thrissur","Palakkad","Malappuram","Kozhikode","Wayanad","Kannur","Kasaragod"];
+var sb=supabase.createClient(CFG.URL,CFG.KEY),LIM={minDaily:100,maxDaily:1000,maxTotal:10000},ready=false,hasImg=false,reqId=null,busy=false;
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function inr(n){return "₹"+Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:0})}
+function uuid(){if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();var b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;var h=Array.from(b,function(x){return x.toString(16).padStart(2,"0")}).join("");return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20)}
+function setErr(m){$("err").textContent=m||""}
+
+/* talk to the Edge Function; errors carry .net (no response at all) and .fields */
+async function api(body){
+  var r=await sb.functions.invoke("meta-ads",{body:body});
+  if(r.error){
+    var m=r.error.message||"Request failed",f=null,st=r.error.context&&r.error.context.status;
+    try{var j=await r.error.context.json();m=j.error||m;f=j.fields||null}catch(x){}
+    var e=new Error(st===401?"Session expired. Sign in again on the recruiter page.":m);e.fields=f;e.status=st;e.net=r.error.name==="FunctionsFetchError";throw e}
+  return r.data}
+
+/* ---------- form ---------- */
+$("dl").innerHTML=DIST.map(function(d){return '<label class="chk"><input type="checkbox" class="dc" value="'+d+'" disabled><span>'+d+"</span></label>"}).join("");
+function picked(){return $("all").checked?[]:Array.from(document.querySelectorAll(".dc:checked")).map(function(c){return c.value})}
+$("all").addEventListener("change",function(){document.querySelectorAll(".dc").forEach(function(c){c.disabled=$("all").checked;if($("all").checked)c.checked=false})});
+function cost(){var b=parseInt($("bud").value,10),d=parseInt($("days").value,10),el=$("cost");
+  if(!(b>0)){el.textContent="";return}
+  el.textContent="Most you can spend: "+inr(b*d)+" ("+inr(b)+" × "+d+" days). Allowed: "+inr(LIM.minDaily)+" to "+inr(LIM.maxDaily)+" per day, "+inr(LIM.maxTotal)+" in total per ad."}
+function counts(){$("hlc").textContent="("+$("hl").value.length+"/40)";$("txc").textContent="("+$("tx").value.length+"/300)"}
+["bud","days"].forEach(function(i){$(i).addEventListener("input",cost)});["hl","tx"].forEach(function(i){$(i).addEventListener("input",counts)});cost();counts();
+
+/* ---------- image: always 1080x1350 JPEG ---------- */
+var C=$("cv"),x=C.getContext("2d"),W=1080,H=1350,F='"Noto Sans Malayalam","Nirmala UI","Kartika",system-ui,sans-serif';
+x.fillStyle="#f2f2f2";x.fillRect(0,0,W,H);
+$("file").addEventListener("change",async function(){
+  var f=this.files[0];if(!f)return;setErr("");
+  if(!/^image\/(jpeg|png)$/.test(f.type)){setErr("Choose a JPEG or PNG image.");this.value="";return}
+  if(f.size>15e6){setErr("That image is too large (max 15 MB).");this.value="";return}
+  try{var bm=await createImageBitmap(f);x.fillStyle="#fff";x.fillRect(0,0,W,H);var s=Math.min(W/bm.width,H/bm.height),w=bm.width*s,h=bm.height*s;x.drawImage(bm,(W-w)/2,(H-h)/2,w,h);hasImg=true}
+  catch(e){setErr("Could not read that image. Try another file.")}});
+function wrap(t,mw){var w=t.split(/\s+/),l=[],c="";w.forEach(function(s){var n=c?c+" "+s:s;if(x.measureText(n).width>mw&&c){l.push(c);c=s}else c=n});if(c)l.push(c);return l}
+function para(t,px,y,sz,wt,col,mw,lh,max){x.font=wt+" "+sz+"px "+F;x.fillStyle=col;x.textAlign="left";x.textBaseline="alphabetic";var ls=wrap(t,mw).slice(0,max||99);ls.forEach(function(l,i){x.fillText(l,px,y+i*lh)});return y+ls.length*lh}
+function drawDesign(){
+  var hl=$("hl").value.trim(),tx=$("tx").value.trim();
+  if(hl.length<3||tx.length<10){setErr("Type the headline and ad text first, then design the image.");return}
+  setErr("");x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#d4275a";x.fillRect(0,0,W,640);
+  x.fillStyle="#fff";x.beginPath();x.roundRect(70,70,72,72,18);x.fill();para("D",93,125,48,800,"#d4275a",100,60);para("Delivery Hiring",164,122,40,800,"#fff",800,50);
+  para(hl,70,280,84,800,"#fff",940,104,4);
+  para(tx,70,730,44,700,"#241519",940,64,8);
+  x.fillStyle="#241519";x.fillRect(0,1210,W,140);para("Tap Apply · 2 minutes · No fee",70,1292,44,800,"#fff",940,56,1);hasImg=true}
+$("design").addEventListener("click",function(){if(document.fonts&&document.fonts.load){Promise.all([document.fonts.load('800 40px "Noto Sans Malayalam"'),document.fonts.load('700 40px "Noto Sans Malayalam"')]).then(drawDesign,drawDesign)}else drawDesign()});
+function jpeg(){var q=.88,d;do{d=C.toDataURL("image/jpeg",q);q-=.1}while(d.length>3.2e6&&q>.3);return d.split(",")[1]}
+
+/* ---------- submit ---------- */
+$("f").addEventListener("submit",async function(e){
+  e.preventDefault();if(busy||!ready)return;setErr("");
+  var b=Number($("bud").value),d=parseInt($("days").value,10),hl=$("hl").value.trim(),tx=$("tx").value.trim(),mode=document.querySelector('input[name=mode]:checked').value,ds=picked();
+  if(!$("all").checked&&!ds.length)return setErr("Pick at least one district, or tick All Kerala.");
+  if(!Number.isInteger(b)||b<LIM.minDaily||b>LIM.maxDaily)return setErr("Daily budget must be a whole number from "+inr(LIM.minDaily)+" to "+inr(LIM.maxDaily)+".");
+  if(b*d>LIM.maxTotal)return setErr("Total "+inr(b*d)+" is above the safety limit of "+inr(LIM.maxTotal)+". Lower the budget or days.");
+  if(hl.length<3||hl.length>40)return setErr("Headline must be 3 to 40 characters.");
+  if(tx.length<10||tx.length>300)return setErr("Ad text must be 10 to 300 characters.");
+  if(!hasImg)return setErr("Add an image first (upload one, or design one from your text).");
+  if(mode==="live"&&!confirm("Start now? Meta will review it and then spend up to "+inr(b*d)+" on Facebook and Instagram."))return;
+  busy=true;$("go").disabled=true;$("go").textContent="Creating on Meta… (up to a minute)";
+  if(!reqId)reqId=uuid(); /* same id on a retry after a dropped connection, so it can never create the ad twice */
+  try{
+    var r=await api({action:"create",reqId:reqId,districts:ds,allKerala:$("all").checked,dailyBudget:b,days:d,headline:hl,text:tx,imageB64:jpeg(),mode:mode});
+    reqId=null;
+    setErr("");$("lm").textContent=r.duplicate?"This ad was already created.":"Created. "+(mode==="live"?"It is in Meta review and starts after approval.":"It is paused. Check it in Ads Manager, then press Resume.");
+    loadAds(true)
+  }catch(er){
+    if(!er.net)reqId=null;
+    var first=er.fields&&Object.values(er.fields)[0];
+    setErr((er.net?"No answer from the server. Your connection may have dropped. Press Create again, it will not create a duplicate. ":"")+(first||er.message))
+  }finally{busy=false;$("go").disabled=!ready;$("go").textContent="Create ad"}
+});
+
+/* ---------- ads list ---------- */
+function cardHtml(a){
+  var ctr=a.impressions>0?(a.clicks/a.impressions*100).toFixed(1)+"%":"–",cpa=a.applicants>0&&a.spend_inr>0?inr(a.spend_inr/a.applicants):"–";
+  var where=a.districts&&a.districts.length?a.districts.join(", "):"All Kerala",id=esc(a.id);
+  var can=a.meta_ad_id&&a.status!=="failed"&&a.status!=="creating";
+  var ended=a.end_at&&Date.parse(a.end_at)<Date.now();
+  return '<div class="card"><div class="top"><strong>'+esc(a.name)+'</strong><span class="st '+esc(a.status)+'">'+esc(a.status)+"</span></div>"+
+  '<div class="meta">'+esc(where)+" · "+inr(a.daily_budget_inr)+"/day × "+esc(a.days)+" days"+(a.end_at?" · ends "+new Date(a.end_at).toLocaleDateString():"")+(a.meta_status?" · Meta: "+esc(a.meta_status):"")+"</div>"+
+  '<div class="meta">“'+esc(a.headline)+"”</div>"+
+  '<div class="kv"><div><b>'+Number(a.impressions||0).toLocaleString("en-IN")+'</b>seen</div><div><b>'+Number(a.clicks||0).toLocaleString("en-IN")+"</b>clicks ("+ctr+')</div><div><b>'+inr(a.spend_inr)+'</b>spent</div><div><b>'+Number(a.applicants||0)+'</b>applied</div><div><b>'+cpa+"</b>per applicant</div></div>"+
+  (a.last_error?'<p class="err" style="min-height:0">'+esc(a.last_error)+"</p>":"")+
+  (can?'<div class="acts"><button class="mini" data-a="refresh" data-id="'+id+'">Refresh</button>'+(ended?"":a.status==="active"?'<button class="mini" data-a="pause" data-id="'+id+'">Pause</button>':'<button class="mini go" data-a="resume" data-id="'+id+'">Resume</button>')+"</div>":"")+"</div>"}
+async function loadAds(sync){
+  try{
+    var r=await api({action:"list"});
+    $("ads").innerHTML=r.ads.length?r.ads.map(cardHtml).join(""):'<div class="empty">No ads yet. Create your first one above (start with “Save paused”).</div>';
+    if(sync&&r.ads.some(function(a){return a.meta_ad_id})){
+      var s=await api({action:"refresh"});if(s.errors&&s.errors.length)$("lm").textContent="Could not refresh some numbers: "+s.errors[0];
+      var r2=await api({action:"list"});$("ads").innerHTML=r2.ads.length?r2.ads.map(cardHtml).join(""):$("ads").innerHTML}
+  }catch(e){$("ads").innerHTML='<div class="empty">'+esc(e.message)+"</div>"}
+}
+$("rall").addEventListener("click",async function(){this.disabled=true;$("lm").textContent="Refreshing…";try{var s=await api({action:"refresh",force:true});$("lm").textContent=s.errors&&s.errors.length?"Some numbers could not be refreshed: "+s.errors[0]:"Updated just now."}catch(e){$("lm").textContent=e.message}await loadAds(false);this.disabled=false});
+$("ads").addEventListener("click",async function(e){
+  var b=e.target.closest("button[data-a]");if(!b||b.disabled)return;var id=b.dataset.id,act=b.dataset.a;
+  if(act==="resume"&&!confirm("Resume this ad? It will start spending again."))return;
+  b.disabled=true;
+  try{if(act==="refresh")await api({action:"refresh",id:id,force:true});else await api({action:act,id:id});$("lm").textContent=""}catch(er){$("lm").textContent=er.message}
+  loadAds(false)});
+
+/* ---------- connection + start ---------- */
+async function init(){
+  var s=(await sb.auth.getSession()).data.session;
+  if(!s){$("gate").hidden=false;return}
+  $("app").hidden=false;
+  try{
+    var d=await api({action:"status"}),c=$("conn");
+    if(d.configured===false){c.innerHTML='<p class="bad">Meta is not connected yet.</p><p class="meta">Missing settings: '+esc(d.missing.join(", "))+'. Follow SETUP-META.md, then reload this page.</p>'}
+    else{
+      if(d.limits){LIM=d.limits;$("bud").min=LIM.minDaily}
+      cost();
+      var w=(d.warnings||[]).map(function(x){return '<p class="meta">'+esc(x)+"</p>"}).join("");
+      if(d.ok){ready=true;c.innerHTML='<p class="good">✓ Connected to Meta</p><p class="meta">Ad account: '+esc(d.account&&d.account.name)+" ("+esc(d.account&&d.account.currency)+") · Page: "+esc(d.page&&d.page.name)+" · Live ads can spend up to "+inr(d.limits&&d.limits.maxActive)+" per day in total.</p>"+w}
+      else c.innerHTML='<p class="bad">Meta connection needs attention</p>'+(d.problems||[]).map(function(p){return '<p class="meta">• '+esc(p)+"</p>"}).join("")+w}
+    $("go").disabled=!ready;
+  }catch(e){$("conn").innerHTML='<p class="bad">'+esc(e.message)+"</p>"}
+  loadAds(true);
+}
+if(/YOUR-/.test(CFG.URL+CFG.KEY)){$("conn").textContent="config.js is not filled in yet."}else init();
+if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0)navigator.serviceWorker.register("sw.js");
+</script></body></html>

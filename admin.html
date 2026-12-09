@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Delivery Hiring">
 <link rel="stylesheet" href="style.css">
 </head><body><div class="wrap">
-<header><div class="brand"><div class="dot">D</div><div>Delivery <small>Hiring · Recruiter</small></div></div><div class="acts" style="margin:0"><a class="mini" href="poster.html">Poster</a><a class="mini" href="./">Rider form</a><button class="mini" id="out" hidden>Sign out</button></div></header>
+<header><div class="brand"><div class="dot">D</div><div>Delivery <small>Hiring · Recruiter</small></div></div><div class="acts" style="margin:0"><a class="mini" href="ads.html">Meta ads</a><a class="mini" href="poster.html">Poster</a><a class="mini" href="./">Rider form</a><button class="mini" id="out" hidden>Sign out</button></div></header>
 
 <section id="login"><h1>Recruiter sign in</h1>
 <form id="lf" novalidate style="grid-template-columns:1fr;max-width:380px">
@@ -45,9 +45,17 @@ async function gate(){
   if(s)load();
 }
 async function load(){
-  var r=await sb.from("applications").select("*").order("created_at",{ascending:false});
-  if(r.error){$("list").innerHTML='<div class="empty">Could not load applications.</div>';return}
-  all=r.data;
+  /* PostgREST returns at most 1000 rows per request: read every page so counts never silently stop at 1000 */
+  var rows=[],from=0,r;
+  for(;;){
+    r=await sb.from("applications").select("*").order("created_at",{ascending:false}).order("id").range(from,from+999);
+    if(r.error)break;
+    rows=rows.concat(r.data);if(r.data.length<1000)break;from+=1000;
+  }
+  if(r.error){
+    if(r.error.code==="PGRST301"||/jwt|expired/i.test(r.error.message||"")){try{await sb.auth.signOut()}catch(x){}$("login").hidden=false;$("app").hidden=true;$("out").hidden=true;$("lerr").textContent="Session expired. Sign in again.";return}
+    $("list").innerHTML='<div class="empty">Could not load applications. Check your connection and reload.</div>';return}
+  all=rows;
   var s=[];all.forEach(function(a){if(a.source&&s.indexOf(a.source)<0)s.push(a.source)});
   var cur=$("src").value;$("src").innerHTML='<option value="">All sources</option>'+s.map(function(x){return "<option>"+esc(x)+"</option>"}).join("");$("src").value=cur;
   draw();
@@ -68,6 +76,7 @@ function draw(){
     if(overdue(a))chips+='<span class="chip alert">Follow-up due '+esc(a.follow_up_at)+"</span>";
     if(a.wants_female_recruiter)chips+='<span class="chip">Wants woman recruiter</span>';
     if(a.licence!=="Yes, I have one")chips+='<span class="chip">Licence pending</span>';
+    if(a.ad_ref)chips+='<span class="chip">Meta ad</span>';
     if(a.job_type)chips+='<span class="chip">'+esc(a.job_type)+"</span>";
     var id=esc(a.id);
     return '<div class="card"><div class="top"><strong>'+esc(a.name)+'</strong><span class="st '+esc(a.status)+'">'+esc(a.status)+'</span></div>'+
@@ -88,7 +97,7 @@ $("list").addEventListener("change",async function(e){
   if(f){patch[f]=el.value.trim()||null}
   else{patch.status=el.value;if(el.value!=="New")patch.last_contacted_at=new Date().toISOString()}
   var r=await sb.from("applications").update(patch).eq("id",id);
-  if(r.error){$("list").insertAdjacentHTML("afterbegin",'<p class="err">Could not save: '+esc(r.error.message)+"</p>");return}
+  if(r.error){draw();/* put the dropdown back to what is really saved */$("list").insertAdjacentHTML("afterbegin",'<p class="err">Could not save, nothing was changed: '+esc(r.error.message)+"</p>");return}
   all.forEach(function(a){if(String(a.id)===id)Object.assign(a,patch)});
   if(!f||f==="follow_up_at")draw();
 });

@@ -1,5 +1,8 @@
 # Delivery Hiring – setup (about 15 minutes)
 
+**New in v5:** post ads to Facebook and Instagram from `ads.html` (see `SETUP-META.md`), plus bug fixes (see `CHANGES.md`).
+Existing v4 projects: run `migration_phase2.sql` once.
+
 ## 1. Create the Supabase project
 1. Sign up at supabase.com and click **New project** (free plan is enough). Pick a region close to India (Mumbai / Singapore).
 2. Open **SQL Editor > New query**, paste everything from `schema.sql`, click **Run**.

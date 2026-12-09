@@ -19,8 +19,9 @@
 <p class="note" data-t="nofee"></p>
 <button class="mini go" id="inst" type="button" hidden style="margin-bottom:14px"></button>
 <div id="box"><form id="f" novalidate>
+<input id="hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
 <div><label for="name" data-t="name"></label><input id="name" autocomplete="name"></div>
-<div><label for="phone" data-t="phone"></label><input id="phone" inputmode="tel" maxlength="10" autocomplete="tel"></div>
+<div><label for="phone" data-t="phone"></label><input id="phone" inputmode="tel" maxlength="16" autocomplete="tel"></div>
 <div><label for="city" data-t="dist"></label><select id="city"></select></div>
 <div><label for="pin" data-t="pin"></label><input id="pin" inputmode="numeric" maxlength="6" autocomplete="postal-code"></div>
 <div><label for="age" data-t="age"></label><input id="age" type="number" inputmode="numeric" min="18" max="65"></div>
@@ -90,11 +91,22 @@ if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0)navigator
 /* Save typed answers so a dropped connection does not lose them (no consent flag, nothing sensitive) */
 try{var d=JSON.parse(localStorage.getItem("draft")||"{}");SAVE.forEach(function(k){if(d[k])$(k).value=d[k]})}catch(x){}
 $("f").addEventListener("input",function(){try{var d={};SAVE.forEach(function(k){d[k]=$(k).value});localStorage.setItem("draft",JSON.stringify(d))}catch(x){}});
-var SRC=(new URLSearchParams(location.search).get("src")||"").toLowerCase().replace(/[^a-z0-9_-]/g,"").slice(0,30)||null;
+var QS=new URLSearchParams(location.search);
+var SRC=(QS.get("src")||"").toLowerCase().replace(/[^a-z0-9_-]/g,"").slice(0,30)||null;
+/* Meta ads: ?src=meta&ad=<our ad id>&ps=<fb|ig|an|msg> (ps is filled in by Meta). Source becomes facebook / instagram. */
+var AD=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(QS.get("ad")||"")?QS.get("ad").toLowerCase():null;
+var PS={fb:"facebook",ig:"instagram",an:"audience_network",msg:"messenger"}[(QS.get("ps")||"").toLowerCase()];
+if(SRC==="meta"&&PS)SRC=PS;
+/* Riders paste +91 98765 43210 or 098765 43210: keep the 10 digits */
+function normPhone(v){var d=String(v).replace(/\D/g,"");if(d.length===12&&d.indexOf("91")===0)d=d.slice(2);else if(d.length===11&&d.charAt(0)==="0")d=d.slice(1);return d}
+$("phone").addEventListener("input",function(){var n=normPhone(this.value);if(n!==this.value)this.value=n});
 if(/YOUR-/.test(CFG.URL+CFG.KEY)){$("err").textContent="config.js is not filled in yet."}
-var sb=supabase.createClient(CFG.URL,CFG.KEY);
+/* Never reuse a recruiter session on the rider form: a signed-in recruiter would be treated as non-anonymous and the insert policy would reject the application. */
+var sb=supabase.createClient(CFG.URL,CFG.KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
 $("f").addEventListener("submit",async function(e){
   e.preventDefault();var t=T[lang],g=function(i){return $(i).value.trim()},err=$("err");
+  $("phone").value=normPhone($("phone").value);
+  if($("hp").value){$("box").innerHTML='<div class="box ok"><h2>'+t.okT+"</h2></div>";return}/* bot filled the hidden field: pretend success */
   if(!g("name")){err.textContent=t.eName;return}
   if(!/^[6-9]\d{9}$/.test(g("phone"))){err.textContent=t.ePhone;return}
   if(!/^\d{6}$/.test(g("pin"))){err.textContent=t.ePin;return}
@@ -102,7 +114,7 @@ $("f").addEventListener("submit",async function(e){
   if(age!==null&&(age<18||age>65)){err.textContent=t.eAge;return}
   if(!$("cons").checked){err.textContent=t.eCons;return}
   err.textContent="";$("sub").disabled=true;
-  var r=await sb.from("applications").insert({name:g("name"),phone:g("phone"),district:g("city"),pincode:g("pin"),age:age,job_type:g("job"),bike:g("veh"),licence:g("lic"),experience:g("exp"),shift:g("shift"),wants_female_recruiter:$("fem").checked,consent:true,consented_at:new Date().toISOString(),source:SRC});
+  var r=await sb.from("applications").insert({name:g("name"),phone:g("phone"),district:g("city"),pincode:g("pin"),age:age,job_type:g("job"),bike:g("veh"),licence:g("lic"),experience:g("exp"),shift:g("shift"),wants_female_recruiter:$("fem").checked,consent:true,consented_at:new Date().toISOString(),source:SRC,ad_ref:AD});
   if(r.error){
     err.textContent=r.error.code==="23505"?t.dup:t.fail+(r.error.message||"unknown error")+(r.error.code?" ("+r.error.code+")":"");
     $("sub").disabled=false;return}
