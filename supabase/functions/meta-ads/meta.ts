@@ -231,6 +231,8 @@ export async function createAd(graph: Graph, store: Store, cfg: Cfg, input: AdIn
     created.campaign = (await graph.post(`act_${cfg.adAccountId}/campaigns`, {
       name: tag, objective: "OUTCOME_TRAFFIC", status: "PAUSED", buying_type: "AUCTION",
       special_ad_categories: ["EMPLOYMENT"], special_ad_category_country: ["IN"],
+      // Budget lives on the ad set, so Meta requires an explicit choice here (error 100/4834011). false = no budget sharing between ad sets.
+      is_adset_budget_sharing_enabled: false,
     })).id;
     await store.updateAd(row.id, { meta_campaign_id: created.campaign });
 

@@ -20,3 +20,7 @@
 - Public form has no rate limit or CAPTCHA beyond the honeypot. If spam appears, add Cloudflare Turnstile.
 - Any signed-in recruiter can read every application. Per-district recruiter access needs a `recruiters` table and new RLS policies.
 - Deleting a rider's data on request is manual (Supabase table editor).
+
+## Fix: Meta error 100/4834011
+- Campaign creation now sends `is_adset_budget_sharing_enabled: false` (budget is set on the ad set, so Meta requires an explicit choice). Added a test for it. Edit: `supabase/functions/meta-ads/meta.ts`.
+- Ads that already show **failed** stay failed. Create a new ad after redeploying the function.

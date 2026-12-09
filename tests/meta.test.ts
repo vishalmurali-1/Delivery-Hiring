@@ -65,6 +65,7 @@ test("create (paused): correct Meta objects, employment category, Kerala region,
   assert.deepEqual(posts(g.calls), ["adimages", "campaigns", "adsets", "adcreatives", "ads"]);
   const by = (p: string) => g.calls.find((c) => c.method === "POST" && c.path.endsWith(p))!.p;
   const camp = by("/campaigns"); assert.equal(camp.get("objective"), "OUTCOME_TRAFFIC"); assert.equal(camp.get("status"), "PAUSED");
+  assert.equal(camp.get("is_adset_budget_sharing_enabled"), "false", "Meta error 100/4834011: must be sent explicitly when budget is on the ad set");
   assert.equal(camp.get("special_ad_categories"), '["EMPLOYMENT"]'); assert.equal(camp.get("special_ad_category_country"), '["IN"]');
   const set = by("/adsets"); assert.equal(set.get("daily_budget"), "50000", "₹500 = 50000 paise"); assert.equal(set.get("status"), "PAUSED");
   const tg = JSON.parse(set.get("targeting")!); assert.deepEqual(tg.geo_locations.regions, [{ key: "1745" }]);
