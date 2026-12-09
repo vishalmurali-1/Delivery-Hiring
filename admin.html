@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Recruiter – Delivery Hiring</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#d4275a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Delivery Hiring">
+<link rel="stylesheet" href="style.css">
+</head><body><div class="wrap">
+<header><div class="brand"><div class="dot">D</div><div>Delivery <small>Hiring · Recruiter</small></div></div><button class="mini" id="out" hidden>Sign out</button></header>
+
+<section id="login"><h1>Recruiter sign in</h1>
+<form id="lf" novalidate style="grid-template-columns:1fr;max-width:380px">
+<div><label for="em">Email</label><input id="em" type="email" autocomplete="username"></div>
+<div><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password"></div>
+<p class="err" id="lerr" role="alert"></p><button class="btn" type="submit">Sign in</button></form></section>
+
+<section id="app" hidden><h1>Applications</h1>
+<div class="bar" id="bar"></div>
+<div class="bar"><select class="mini" id="dist" aria-label="Filter by district"></select>
+<select class="mini" id="jt" aria-label="Filter by work type"><option value="">All work types</option><option>Quick commerce</option><option>Last-mile</option><option>Any</option></select>
+<select class="mini" id="src" aria-label="Filter by source"></select>
+<input class="mini" id="q" type="search" placeholder="Search name, phone, pincode" aria-label="Search" style="min-width:200px"></div>
+<div id="list"></div></section></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+var STAT=["New","Called","Interview","Hired","Rejected"],OPEN=["New","Called","Interview"];
+var DIST=["Thiruvananthapuram","Kollam","Pathanamthitta","Alappuzha","Kottayam","Idukki","Ernakulam","Thrissur","Palakkad","Malappuram","Kozhikode","Wayanad","Kannur","Kasaragod"];
+var $=function(i){return document.getElementById(i)};
+if(/YOUR-/.test(CFG.URL+CFG.KEY)){document.addEventListener("DOMContentLoaded",function(){$("lerr").textContent="config.js is not filled in yet. Paste your Supabase URL and anon key."})}
+var sb=supabase.createClient(CFG.URL,CFG.KEY),all=[],filter="Call today";
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function waiting(a){return a.status==="New"&&Date.now()-new Date(a.created_at)>864e5}
+function overdue(a){return OPEN.indexOf(a.status)>-1&&a.follow_up_at&&a.follow_up_at<=today()}
+function isToday(a){return a.status==="New"||overdue(a)}
+function key(a){return new Date(a.follow_up_at||a.created_at).getTime()}
+$("dist").innerHTML='<option value="">All Kerala</option>'+DIST.map(function(d){return "<option>"+d+"</option>"}).join("");
+async function gate(){
+  var s=(await sb.auth.getSession()).data.session;
+  $("login").hidden=!!s;$("app").hidden=!s;$("out").hidden=!s;
+  if(s)load();
+}
+async function load(){
+  var r=await sb.from("applications").select("*").order("created_at",{ascending:false});
+  if(r.error){$("list").innerHTML='<div class="empty">Could not load applications.</div>';return}
+  all=r.data;
+  var s=[];all.forEach(function(a){if(a.source&&s.indexOf(a.source)<0)s.push(a.source)});
+  var cur=$("src").value;$("src").innerHTML='<option value="">All sources</option>'+s.map(function(x){return "<option>"+esc(x)+"</option>"}).join("");$("src").value=cur;
+  draw();
+}
+function draw(){
+  var w=all.filter(waiting).length,tabs=["Call today","All"].concat(STAT);
+  $("bar").innerHTML=tabs.map(function(s){
+    var n=s==="All"?all.length:s==="Call today"?all.filter(isToday).length:all.filter(function(a){return a.status===s}).length;
+    return '<button class="tab" data-s="'+s+'" aria-pressed="'+(s===filter)+'">'+s+" "+n+"</button>"}).join("")+(w?'<span class="chip alert">'+w+" waiting over 24 hours</span>":"");
+  var d=$("dist").value,j=$("jt").value,sr=$("src").value,q=$("q").value.trim().toLowerCase();
+  var v=all.filter(function(a){
+    var inTab=filter==="All"||(filter==="Call today"?isToday(a):a.status===filter);
+    return inTab&&(!d||a.district===d)&&(!j||a.job_type===j)&&(!sr||a.source===sr)&&(!q||(a.name+" "+a.phone+" "+(a.pincode||"")).toLowerCase().indexOf(q)>-1)});
+  if(filter==="Call today")v.sort(function(a,b){return key(a)-key(b)});
+  $("list").innerHTML=v.length?v.map(function(a){
+    var chips="";
+    if(waiting(a))chips+='<span class="chip alert">24h+ not called</span>';
+    if(overdue(a))chips+='<span class="chip alert">Follow-up due '+esc(a.follow_up_at)+"</span>";
+    if(a.wants_female_recruiter)chips+='<span class="chip">Wants woman recruiter</span>';
+    if(a.licence!=="Yes, I have one")chips+='<span class="chip">Licence pending</span>';
+    if(a.job_type)chips+='<span class="chip">'+esc(a.job_type)+"</span>";
+    var id=esc(a.id);
+    return '<div class="card"><div class="top"><strong>'+esc(a.name)+'</strong><span class="st '+esc(a.status)+'">'+esc(a.status)+'</span></div>'+
+    '<div class="meta">'+esc(a.district)+(a.pincode?" · "+esc(a.pincode):"")+(a.age?" · "+esc(a.age)+" yrs":"")+" · "+esc(a.bike)+" · Licence: "+esc(a.licence)+"</div>"+
+    '<div class="meta">'+esc(a.experience)+" · "+esc(a.shift)+" · "+esc(a.phone)+" · Applied "+new Date(a.created_at).toLocaleDateString()+(a.source?" · via "+esc(a.source):"")+"</div>"+
+    (chips?'<div class="chips">'+chips+"</div>":"")+
+    '<div class="acts"><a class="mini go" href="tel:'+esc(a.phone)+'">Call</a><a class="mini" href="https://wa.me/91'+esc(a.phone)+'" target="_blank" rel="noopener">WhatsApp</a>'+
+    '<select class="mini" data-id="'+id+'" aria-label="Change status for '+esc(a.name)+'">'+STAT.map(function(s){return "<option"+(s===a.status?" selected":"")+">"+s+"</option>"}).join("")+"</select></div>"+
+    '<div class="fu"><div><label for="fu'+id+'">Follow up on</label><input class="mini" style="width:100%" type="date" id="fu'+id+'" data-id="'+id+'" data-f="follow_up_at" value="'+esc(a.follow_up_at||"")+'"></div>'+
+    '<div><label for="nt'+id+'">Call note</label><textarea id="nt'+id+'" data-id="'+id+'" data-f="notes" maxlength="500">'+esc(a.notes||"")+"</textarea></div></div></div>"}).join(""):
+    '<div class="empty">'+(filter==="Call today"?"Nobody to call right now.":"No applications here yet.")+"</div>";
+}
+$("bar").addEventListener("click",function(e){var b=e.target.closest("button");if(b){filter=b.dataset.s;draw()}});
+["dist","jt","src"].forEach(function(i){$(i).addEventListener("change",draw)});$("q").addEventListener("input",draw);
+$("list").addEventListener("change",async function(e){
+  var el=e.target,id=el.dataset.id;if(!id)return;
+  var patch={},f=el.dataset.f;
+  if(f){patch[f]=el.value.trim()||null}
+  else{patch.status=el.value;if(el.value!=="New")patch.last_contacted_at=new Date().toISOString()}
+  var r=await sb.from("applications").update(patch).eq("id",id);
+  if(r.error){$("list").insertAdjacentHTML("afterbegin",'<p class="err">Could not save: '+esc(r.error.message)+"</p>");return}
+  all.forEach(function(a){if(String(a.id)===id)Object.assign(a,patch)});
+  if(!f||f==="follow_up_at")draw();
+});
+$("lf").addEventListener("submit",async function(e){
+  e.preventDefault();$("lerr").textContent="";
+  var r=await sb.auth.signInWithPassword({email:$("em").value.trim(),password:$("pw").value});
+  if(r.error){$("lerr").textContent="Sign in failed: "+r.error.message;return}
+  gate();
+});
+$("out").onclick=async function(){await sb.auth.signOut();gate()};
+gate();
+</script></body></html>

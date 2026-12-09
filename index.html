@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ml"><head><meta charset="utf-8">
+<title>Delivery Hiring – Bike riders, Kerala</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;700;800&display=swap">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#d4275a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Delivery Hiring">
+<link rel="stylesheet" href="style.css">
+</head><body class="ml"><div class="wrap">
+<header><div class="brand"><div class="dot">D</div><div>Delivery <small>Hiring</small></div></div>
+<div class="lang"><button type="button" data-l="ml" aria-pressed="true">മലയാളം</button><button type="button" data-l="en" aria-pressed="false">English</button></div></header>
+<h1 data-t="h1"></h1>
+<p class="lead" data-t="lead"></p>
+<div class="perks" id="perks"></div>
+<p class="note" data-t="nofee"></p>
+<button class="mini go" id="inst" type="button" hidden style="margin-bottom:14px"></button>
+<div id="box"><form id="f" novalidate>
+<div><label for="name" data-t="name"></label><input id="name" autocomplete="name"></div>
+<div><label for="phone" data-t="phone"></label><input id="phone" inputmode="tel" maxlength="10" autocomplete="tel"></div>
+<div><label for="city" data-t="dist"></label><select id="city"></select></div>
+<div><label for="pin" data-t="pin"></label><input id="pin" inputmode="numeric" maxlength="6" autocomplete="postal-code"></div>
+<div><label for="age" data-t="age"></label><input id="age" type="number" inputmode="numeric" min="18" max="65"></div>
+<div><label for="job" data-t="job"></label><select id="job"></select></div>
+<div><label for="veh" data-t="bike"></label><select id="veh"></select></div>
+<div><label for="lic" data-t="lic"></label><select id="lic"></select></div>
+<div><label for="exp" data-t="exp"></label><select id="exp"></select></div>
+<div><label for="shift" data-t="shift"></label><select id="shift"></select></div>
+<div class="full">
+<label class="chk"><input type="checkbox" id="fem"><span data-t="fem"></span></label>
+<label class="chk"><input type="checkbox" id="cons"><span data-t="cons"></span></label>
+<p class="err" id="err" role="alert"></p><button class="btn" id="sub" type="submit" data-t="send"></button></div>
+</form>
+<details><summary data-t="privT"></summary><p data-t="priv"></p></details></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+var $=function(i){return document.getElementById(i)};
+var DIST=["Thiruvananthapuram","Kollam","Pathanamthitta","Alappuzha","Kottayam","Idukki","Ernakulam","Thrissur","Palakkad","Malappuram","Kozhikode","Wayanad","Kannur","Kasaragod"];
+var DML=["തിരുവനന്തപുരം","കൊല്ലം","പത്തനംതിട്ട","ആലപ്പുഴ","കോട്ടയം","ഇടുക്കി","എറണാകുളം","തൃശ്ശൂർ","പാലക്കാട്","മലപ്പുറം","കോഴിക്കോട്","വയനാട്","കണ്ണൂർ","കാസർകോട്"];
+/* value stored in database (English) | English label | Malayalam label */
+var OPT={
+ job:[["Quick commerce","Quick commerce (small orders, fast)","ക്വിക്ക് കൊമേഴ്സ് (ചെറിയ ഓർഡറുകൾ, വേഗത്തിൽ)"],["Last-mile","Last-mile (parcels)","ലാസ്റ്റ്-മൈൽ (പാഴ്സലുകൾ)"],["Any","Either is fine","ഏതായാലും മതി"]],
+ veh:[["Petrol bike","Petrol bike","പെട്രോൾ ബൈക്ക്"],["Electric bike","Electric bike","ഇലക്ട്രിക് ബൈക്ക്"]],
+ lic:[["Yes, I have one","Yes, I have one","ഉണ്ട്"],["Applied, not yet received","Applied, not yet received","അപേക്ഷിച്ചു, ഇതുവരെ കിട്ടിയില്ല"]],
+ exp:[["Fresher","Fresher","പരിചയം ഇല്ല"],["Under 1 year","Under 1 year","1 വർഷത്തിൽ താഴെ"],["1 to 3 years","1 to 3 years","1 മുതൽ 3 വർഷം"],["Over 3 years","Over 3 years","3 വർഷത്തിൽ കൂടുതൽ"]],
+ shift:[["Full time","Full time","ഫുൾ ടൈം"],["Part time (mornings)","Part time (mornings)","പാർട്ട് ടൈം (രാവിലെ)"],["Part time (evenings)","Part time (evenings)","പാർട്ട് ടൈം (വൈകുന്നേരം)"],["Weekends only","Weekends only","വാരാന്ത്യങ്ങളിൽ മാത്രം"]]
+};
+var T={
+ en:{h1:"Bike riders wanted across Kerala.",lead:"You need your own bike and a valid licence. Fill this in once and our team will call you.",
+  perks:["All 14 districts","Weekly pay","Full-time or part-time","No fee to apply"],
+  nofee:"Nobody can ask you for money for this job. Do not pay any fee or deposit.",
+  name:"Full name",phone:"Mobile number",dist:"District",pin:"Pincode",age:"Age",job:"Type of work",bike:"Your bike",lic:"Driving licence",exp:"Delivery experience",shift:"Availability",
+  fem:"I would like a woman recruiter to call me (optional)",cons:"I agree that my details are used for this job application, and that I may be contacted by phone or WhatsApp.",
+  send:"Submit application",privT:"What details do we keep?",
+  priv:"Your name, phone number, location, bike and licence details are used only to consider your application and to contact you. We do not ask for Aadhaar or bank details at this stage. To have your details deleted, tell the recruiter who calls you.",
+  eName:"Enter your full name.",ePhone:"Enter a valid 10-digit mobile number.",ePin:"Enter a 6-digit pincode.",eAge:"Age must be between 18 and 65.",eCons:"Tick the consent box to continue.",
+  dup:"This mobile number has already applied.",fail:"Could not send: ",okT:"Application received",okP:"Thank you. We will call you on ",ph:"10 digits"},
+ ml:{h1:"കേരളത്തിലുടനീളം ബൈക്ക് റൈഡർമാരെ വേണം.",lead:"സ്വന്തമായി ബൈക്കും ലൈസൻസും വേണം. ഒരിക്കൽ ഫോം പൂരിപ്പിക്കൂ, ഞങ്ങളുടെ ടീം നിങ്ങളെ വിളിക്കും.",
+  perks:["14 ജില്ലകളിലും","ആഴ്ച തോറും ശമ്പളം","ഫുൾ ടൈം / പാർട്ട് ടൈം","അപേക്ഷിക്കാൻ ഫീസ് ഇല്ല"],
+  nofee:"ഈ ജോലിക്ക് ആരും നിങ്ങളോട് പണം ചോദിക്കില്ല. ഒരു ഫീസോ ഡെപ്പോസിറ്റോ കൊടുക്കരുത്.",
+  name:"പൂർണ്ണ പേര്",phone:"മൊബൈൽ നമ്പർ",dist:"ജില്ല",pin:"പിൻകോഡ്",age:"പ്രായം",job:"ജോലി തരം",bike:"നിങ്ങളുടെ ബൈക്ക്",lic:"ഡ്രൈവിംഗ് ലൈസൻസ്",exp:"ഡെലിവറി പരിചയം",shift:"ലഭ്യമായ സമയം",
+  fem:"വനിതാ റിക്രൂട്ടർ വിളിക്കണം (ഓപ്ഷണൽ)",cons:"ഈ ജോലി അപേക്ഷയ്ക്കായി എന്റെ വിവരങ്ങൾ ഉപയോഗിക്കാനും ഫോണിലോ WhatsApp-ലോ എന്നെ ബന്ധപ്പെടാനും ഞാൻ സമ്മതിക്കുന്നു.",
+  send:"അപേക്ഷ അയയ്ക്കുക",privT:"ഞങ്ങൾ എന്ത് വിവരങ്ങളാണ് സൂക്ഷിക്കുന്നത്?",
+  priv:"നിങ്ങളുടെ പേര്, ഫോൺ നമ്പർ, സ്ഥലം, ബൈക്ക്, ലൈസൻസ് വിവരങ്ങൾ എന്നിവ അപേക്ഷ പരിഗണിക്കാനും നിങ്ങളെ ബന്ധപ്പെടാനും മാത്രമാണ് ഉപയോഗിക്കുന്നത്. ഈ ഘട്ടത്തിൽ ആധാർ, ബാങ്ക് വിവരങ്ങൾ ചോദിക്കുന്നില്ല. വിവരങ്ങൾ ഡിലീറ്റ് ചെയ്യണമെങ്കിൽ നിങ്ങളെ വിളിക്കുന്ന റിക്രൂട്ടറോട് പറയുക.",
+  eName:"പൂർണ്ണ പേര് നൽകുക.",ePhone:"10 അക്ക മൊബൈൽ നമ്പർ നൽകുക.",ePin:"6 അക്ക പിൻകോഡ് നൽകുക.",eAge:"പ്രായം 18 നും 65 നും ഇടയിൽ ആയിരിക്കണം.",eCons:"തുടരാൻ സമ്മതം ടിക്ക് ചെയ്യുക.",
+  dup:"ഈ മൊബൈൽ നമ്പറിൽ നിന്ന് ഇതിനകം അപേക്ഷിച്ചിട്ടുണ്ട്.",fail:"അയയ്ക്കാൻ കഴിഞ്ഞില്ല: ",okT:"അപേക്ഷ ലഭിച്ചു",okP:"നന്ദി. ഞങ്ങൾ ഉടൻ ഈ നമ്പറിൽ വിളിക്കും: ",ph:"10 അക്കം"}
+};
+var IT={en:"Add to home screen",ml:"ഹോം സ്ക്രീനിൽ ചേർക്കുക"},dip=null;
+var lang=localStorage.getItem("lang")||"ml",SAVE=["name","phone","pin","age"];
+function fill(id,list,i){var el=$(id),cur=el.value;el.innerHTML=list.map(function(o){return '<option value="'+o[0]+'">'+o[i]+"</option>"}).join("");if(cur)el.value=cur}
+function render(){
+  var t=T[lang],i=lang==="ml"?2:1;document.documentElement.lang=lang;document.body.className=lang==="ml"?"ml":"";
+  document.querySelectorAll("[data-t]").forEach(function(e){e.textContent=t[e.dataset.t]});
+  $("perks").innerHTML=t.perks.map(function(p){return "<span>"+p+"</span>"}).join("");
+  var c=$("city"),cv=c.value;c.innerHTML=DIST.map(function(d,k){return '<option value="'+d+'">'+(lang==="ml"?DML[k]:d)+"</option>"}).join("");if(cv)c.value=cv;
+  ["job","veh","lic","exp","shift"].forEach(function(k){fill(k,OPT[k],i)});
+  $("phone").placeholder=t.ph;$("pin").placeholder="695001";
+  if(!$("inst").hidden)$("inst").textContent=IT[lang];document.querySelectorAll(".lang button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.l===lang)});
+}
+document.querySelector(".lang").addEventListener("click",function(e){var b=e.target.closest("button");if(b){lang=b.dataset.l;try{localStorage.setItem("lang",lang)}catch(x){}render()}});
+render();
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();dip=e;$("inst").hidden=false;$("inst").textContent=IT[lang]});
+$("inst").onclick=function(){if(dip){dip.prompt();dip=null;$("inst").hidden=true}};
+if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0)navigator.serviceWorker.register("sw.js");
+/* Save typed answers so a dropped connection does not lose them (no consent flag, nothing sensitive) */
+try{var d=JSON.parse(localStorage.getItem("draft")||"{}");SAVE.forEach(function(k){if(d[k])$(k).value=d[k]})}catch(x){}
+$("f").addEventListener("input",function(){try{var d={};SAVE.forEach(function(k){d[k]=$(k).value});localStorage.setItem("draft",JSON.stringify(d))}catch(x){}});
+var SRC=(new URLSearchParams(location.search).get("src")||"").toLowerCase().replace(/[^a-z0-9_-]/g,"").slice(0,30)||null;
+if(/YOUR-/.test(CFG.URL+CFG.KEY)){$("err").textContent="config.js is not filled in yet."}
+var sb=supabase.createClient(CFG.URL,CFG.KEY);
+$("f").addEventListener("submit",async function(e){
+  e.preventDefault();var t=T[lang],g=function(i){return $(i).value.trim()},err=$("err");
+  if(!g("name")){err.textContent=t.eName;return}
+  if(!/^[6-9]\d{9}$/.test(g("phone"))){err.textContent=t.ePhone;return}
+  if(!/^\d{6}$/.test(g("pin"))){err.textContent=t.ePin;return}
+  var age=g("age")?parseInt(g("age"),10):null;
+  if(age!==null&&(age<18||age>65)){err.textContent=t.eAge;return}
+  if(!$("cons").checked){err.textContent=t.eCons;return}
+  err.textContent="";$("sub").disabled=true;
+  var r=await sb.from("applications").insert({name:g("name"),phone:g("phone"),district:g("city"),pincode:g("pin"),age:age,job_type:g("job"),bike:g("veh"),licence:g("lic"),experience:g("exp"),shift:g("shift"),wants_female_recruiter:$("fem").checked,consent:true,consented_at:new Date().toISOString(),source:SRC});
+  if(r.error){
+    err.textContent=r.error.code==="23505"?t.dup:t.fail+(r.error.message||"unknown error")+(r.error.code?" ("+r.error.code+")":"");
+    $("sub").disabled=false;return}
+  try{localStorage.removeItem("draft")}catch(x){}
+  $("box").innerHTML='<div class="box ok"><h2>'+t.okT+'</h2><p>'+t.okP+g("phone").replace(/[^0-9]/g,"")+'</p></div>';
+});
+</script></body></html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Poster maker – Delivery Hiring</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;700;800&display=swap">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#d4275a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Delivery Hiring">
+<link rel="stylesheet" href="style.css">
+</head><body><div class="wrap">
+<header><div class="brand"><div class="dot">D</div><div>Delivery <small>Hiring · Poster</small></div></div></header>
+<h1>Hiring poster</h1>
+<p class="lead">One poster with a QR code. Riders scan it and land on the application form. Share the image on WhatsApp or print it.</p>
+<div class="pcontrols">
+<div><label for="url">Website address of your app</label><input id="url" placeholder="https://your-site.netlify.app/"></div>
+<div><label for="srcsel">Where will this poster be used?</label><select id="srcsel"><option value="poster">Printed poster</option><option value="whatsapp">WhatsApp</option><option value="hub">Hub / dark store</option><option value="referral">Referral</option></select></div>
+<div class="full" style="grid-column:1/-1"><label for="pay">Pay line (optional, shown on the poster)</label><input id="pay" maxlength="40" placeholder="e.g. Weekly pay + incentives"></div>
+</div>
+<div class="bar"><button class="btn" id="dl" type="button">Download image (WhatsApp)</button><button class="mini" id="pr" type="button">Print</button></div>
+<p class="err" id="perr" role="alert"></p>
+<canvas id="poster" width="1080" height="1500" aria-label="Hiring poster preview"></canvas>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+var $=function(i){return document.getElementById(i)},C=$("poster"),x=C.getContext("2d"),F='"Noto Sans Malayalam","Nirmala UI","Kartika",system-ui,sans-serif';
+var BRAND="#d4275a",SOFT="#fbe6ec",INK="#241519";
+if(location.protocol.indexOf("http")===0)$("url").value=new URL("./",location.href).href;
+function wrap(t,mw){var w=t.split(" "),l=[],c="";w.forEach(function(s){var n=c?c+" "+s:s;if(x.measureText(n).width>mw&&c){l.push(c);c=s}else c=n});if(c)l.push(c);return l}
+function text(t,px,y,sz,wt,col,al,mw,lh){x.font=wt+" "+sz+"px "+F;x.fillStyle=col;x.textAlign=al;x.textBaseline="alphabetic";
+  var ls=wrap(t,mw||960);ls.forEach(function(l,i){x.fillText(l,px,y+i*(lh||sz*1.35))});return y+ls.length*(lh||sz*1.35)}
+function link(){var u=$("url").value.trim();if(!/^https?:\/\//.test(u))return null;return u.replace(/\/?$/,"/")+"?src="+$("srcsel").value}
+function draw(){
+  var L=link();$("perr").textContent=L?"":"Type your website address above (starting with https://) to put the QR code on the poster.";
+  x.fillStyle="#fff";x.fillRect(0,0,1080,1500);
+  x.fillStyle=BRAND;x.fillRect(0,0,1080,330);
+  x.fillStyle="#fff";x.beginPath();x.roundRect(60,56,64,64,16);x.fill();
+  text("D",92,104,40,800,BRAND,"center");text("Delivery Hiring",144,102,36,800,"#fff","left");
+  var y=text("ബൈക്ക് റൈഡർമാരെ വേണം",60,214,78,800,"#fff","left",960,96);
+  text("Bike riders wanted · All 14 districts of Kerala",60,y+8,32,700,"#fff","left");
+  var rows=["ആഴ്ച തോറും ശമ്പളം · Weekly pay","ഫുൾ ടൈം / പാർട്ട് ടൈം · Full or part time","സ്വന്തം ബൈക്കും ലൈസൻസും വേണം · Own bike and licence"];
+  var p=$("pay").value.trim();if(p)rows.unshift(p);
+  var ry=420;rows.forEach(function(r){
+    x.fillStyle=SOFT;x.beginPath();x.roundRect(60,ry-48,960,76,18);x.fill();
+    x.fillStyle=BRAND;x.beginPath();x.arc(104,ry-10,16,0,7);x.fill();
+    text("✓",104,ry,22,800,"#fff","center");
+    text(r,140,ry,34,700,INK,"left",860);ry+=92});
+  var qy=ry+26;
+  x.fillStyle="#fff";x.strokeStyle=BRAND;x.lineWidth=6;x.beginPath();x.roundRect(60,qy,960,500,28);x.fill();x.stroke();
+  if(L){var q=qrcode(0,"M");q.addData(L);q.make();var n=q.getModuleCount(),s=Math.floor(420/n),o=Math.floor((420-s*n)/2);
+    x.fillStyle=INK;for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(q.isDark(r,c))x.fillRect(100+o+c*s,qy+40+o+r*s,s,s)}
+  else{text("QR code",310,qy+260,36,700,"#999","center")}
+  text("സ്കാൻ ചെയ്യൂ",760,qy+150,50,800,BRAND,"center",300,64);
+  text("2 മിനിറ്റിൽ അപേക്ഷിക്കാം",760,qy+250,32,700,INK,"center",300,44);
+  text("Scan and apply in 2 minutes",760,qy+365,26,400,"#6f5f63","center",300,34);
+  x.fillStyle=INK;x.fillRect(0,1388,1080,112);
+  text("ഫീസ് ഇല്ല. ആരും പണം ചോദിക്കില്ല.",540,1436,34,800,"#fff","center",1000);
+  text("No fee. Nobody can ask you for money for this job.",540,1476,24,400,"#eadde0","center",1000);
+}
+function redraw(){if(document.fonts&&document.fonts.load){Promise.all([document.fonts.load('800 40px "Noto Sans Malayalam"'),document.fonts.load('700 40px "Noto Sans Malayalam"')]).then(draw,draw)}else draw()}
+["url","srcsel","pay"].forEach(function(i){$(i).addEventListener("input",redraw)});
+$("dl").onclick=function(){C.toBlob(function(b){var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="delivery-hiring-poster.png";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},1000)})};
+$("pr").onclick=function(){window.print()};
+redraw();
+</script></body></html>
